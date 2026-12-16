@@ -159,14 +159,20 @@ static void sdl_audio_stop(void)
 }
 
 /**************************************************************************
-  Wait for audio to die on all channels.
-  WARNING: If a channel is looping, it will NEVER exit! Always call
-  stop_style_music() first!
+  Wait for audio to die on all channels, while the device is playing.
 **************************************************************************/
 static void sdl_audio_wait(void)
 {
-  while (Mix_Playing(-1) != 0) {
+  /* Mix_Playing() clears only when the mixing callback advances. If Android
+   * paused the audio device on focus loss, channels stay marked playing and
+   * shutdown would wait forever. Also bound the wait for a stuck channel. */
+  int waited = 0;
+
+  while (Mix_Playing(-1) != 0
+         && SDL_GetAudioStatus() == SDL_AUDIO_PLAYING
+         && waited < 2000) {
     SDL_Delay(100);
+    waited += 100;
   }
 }
 
